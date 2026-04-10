@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { ChevronLeft, ChevronRight, Calendar, Plus, BarChart3 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Calendar, Plus, BarChart3, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AuthPage } from '@/components/auth-page'
 import {
   Select,
   SelectContent,
@@ -21,10 +22,12 @@ import {
   saveEvents,
 } from '@/lib/time-blocker'
 import { useIsMobile } from '@/hooks/use-mobile'
-import icon from './assets/icon.png'
 
 export default function App() {
   const isMobile = useIsMobile()
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    return localStorage.getItem('auth') === 'true'
+  })
   const [events, setEvents] = useState<TimeEvent[]>([])
   const [startDate, setStartDate] = useState(() => {
     const today = new Date()
@@ -97,6 +100,21 @@ export default function App() {
     })
   }, [])
 
+  const handleLoginSuccess = useCallback(() => {
+    localStorage.setItem('auth', 'true')
+    setIsAuthenticated(true)
+  }, [])
+
+  const handleSignOut = useCallback(() => {
+    localStorage.removeItem('auth')
+    setIsAuthenticated(false)
+  }, [])
+
+  // Show auth page if not authenticated
+  if (!isAuthenticated) {
+    return <AuthPage onLoginSuccess={handleLoginSuccess} />
+  }
+
   if (!mounted) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -112,15 +130,9 @@ export default function App() {
         <div className="flex items-center justify-between gap-2">
           {/* Title and navigation */}
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className='flex items-center gap-2'>
-              <img 
-                src={icon}
-                className='w-6'
-              />
-              <h1 className="text-sm sm:text-base font-semibold text-foreground tracking-tight">
-                Time Blocker
-              </h1>
-            </div>
+            <h1 className="text-sm sm:text-base font-semibold text-foreground tracking-tight">
+              WakeUp
+            </h1>
             
             <div className="flex items-center gap-1">
               <Button
@@ -200,6 +212,17 @@ export default function App() {
                 <span className="sr-only">Toggle analytics</span>
               </Button>
             )}
+
+            {/* Sign out button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+              onClick={handleSignOut}
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="sr-only">Sign out</span>
+            </Button>
           </div>
         </div>
 
