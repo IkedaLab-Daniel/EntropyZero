@@ -1,7 +1,76 @@
-# Environment variables
+# ------------------------------
+# OS / Editor
+# ------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# ------------------------------
+# Environment / Secrets
+# ------------------------------
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 .env*.local
 
-# Common ignores
-node_modules
+# ------------------------------
+# Node / React
+# ------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
 .next/
-.DS_Store
+dist/
+build/
+coverage/
+*.tsbuildinfo
+vite.svg
+
+# ------------------------------
+# Python
+# ------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Packaging / tooling
+.Python
+pip-wheel-metadata/
+*.egg-info/
+.eggs/
+
+# Test / type-check / lint caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+
+# ------------------------------
+# Django
+# ------------------------------
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# User-uploaded and collected static files
+media/
+staticfiles/
