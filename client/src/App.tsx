@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { ChevronLeft, ChevronRight, Calendar, Plus, BarChart3, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AuthPage } from '@/components/auth-page'
+import { supabase } from '@/lib/supabase'
 import {
   Select,
   SelectContent,
@@ -25,9 +26,8 @@ import { useIsMobile } from '@/hooks/use-mobile'
 
 export default function App() {
   const isMobile = useIsMobile()
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem('auth') === 'true'
-  })
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [authLoading, setAuthLoading] = useState(true)
   const [events, setEvents] = useState<TimeEvent[]>([])
   const [startDate, setStartDate] = useState(() => {
     const today = new Date()
@@ -46,6 +46,28 @@ export default function App() {
     setMounted(true)
     const stored = loadEvents()
     setEvents(stored)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return
+      setIsAuthenticated(Boolean(data.session))
+      setAuthLoading(false)
+    })
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAuthenticated(Boolean(session))
+      setAuthLoading(false)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
   }, [])
 
   // Adjust days based on mobile
@@ -101,26 +123,25 @@ export default function App() {
   }, [])
 
   const handleLoginSuccess = useCallback(() => {
-    localStorage.setItem('auth', 'true')
     setIsAuthenticated(true)
   }, [])
 
   const handleSignOut = useCallback(() => {
-    localStorage.removeItem('auth')
+    void supabase.auth.signOut()
     setIsAuthenticated(false)
   }, [])
 
-  // Show auth page if not authenticated
-  if (!isAuthenticated) {
-    return <AuthPage onLoginSuccess={handleLoginSuccess} />
-  }
-
-  if (!mounted) {
+  if (authLoading || !mounted) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-muted-foreground text-sm">Loading...</div>
       </div>
     )
+  }
+
+  // Show auth page if not authenticated
+  if (!isAuthenticated) {
+    return <AuthPage onLoginSuccess={handleLoginSuccess} />
   }
 
   return (

@@ -4,10 +4,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { CATEGORIES } from '@/lib/time-blocker'
-
-// TODO: Move these to environment variables
-const VALID_USER = 'admin'
-const VALID_PASS = 'your-password'
+import { supabase } from '@/lib/supabase'
 
 interface AuthPageProps {
   onLoginSuccess: () => void
@@ -19,26 +16,37 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [shaking, setShaking] = useState(false)
   const [fadeOut, setFadeOut] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError(false)
+    setError(null)
     setIsLoading(true)
 
-    // Artificial delay for UX
-    await new Promise((resolve) => setTimeout(resolve, 600))
+    if (!email || !password) {
+      setIsLoading(false)
+      setError('Please enter both email and password.')
+      setShaking(true)
+      setTimeout(() => setShaking(false), 400)
+      return
+    }
 
-    if (email === VALID_USER && password === VALID_PASS) {
+    const authAction = isSignUp
+      ? supabase.auth.signUp({ email, password })
+      : supabase.auth.signInWithPassword({ email, password })
+
+    const { error: authError } = await authAction
+
+    if (!authError) {
       setFadeOut(true)
       setTimeout(() => {
         onLoginSuccess()
       }, 500)
     } else {
       setIsLoading(false)
-      setError(true)
+      setError(authError.message || 'Authentication failed. Please try again.')
       setShaking(true)
       setTimeout(() => setShaking(false), 400)
     }
@@ -103,8 +111,8 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
               </label>
               <Input
                 id="email"
-                type="text"
-                placeholder="admin"
+                type="email"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className={`bg-secondary border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-chart-1 focus-visible:ring-offset-0 focus-visible:border-transparent transition-colors h-11 ${
@@ -123,7 +131,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="your-password"
+                  placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className={`bg-secondary border-border text-foreground placeholder:text-muted-foreground pr-10 focus-visible:ring-chart-1 focus-visible:ring-offset-0 focus-visible:border-transparent transition-colors h-11 ${
@@ -143,9 +151,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
             </div>
 
             {/* Error message */}
-            {error && (
-              <p className="text-destructive text-xs">Invalid credentials. Please try again.</p>
-            )}
+            {error && <p className="text-destructive text-xs">{error}</p>}
 
             {/* Submit button */}
             <Button
