@@ -21,6 +21,7 @@ import {
   saveEvents,
 } from '@/lib/time-blocker'
 import { useIsMobile } from '@/hooks/use-mobile'
+import icon from './assets/icon.png'
 
 export default function App() {
   const isMobile = useIsMobile()
@@ -111,9 +112,15 @@ export default function App() {
         <div className="flex items-center justify-between gap-2">
           {/* Title and navigation */}
           <div className="flex items-center gap-2 sm:gap-3">
-            <h1 className="text-sm sm:text-base font-semibold text-foreground tracking-tight">
-              Time Blocker
-            </h1>
+            <div className='flex items-center gap-2'>
+              <img 
+                src={icon}
+                className='w-6'
+              />
+              <h1 className="text-sm sm:text-base font-semibold text-foreground tracking-tight">
+                Time Blocker
+              </h1>
+            </div>
             
             <div className="flex items-center gap-1">
               <Button
