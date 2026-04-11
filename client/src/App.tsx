@@ -24,6 +24,9 @@ import {
 } from '@/lib/time-blocker'
 import { useIsMobile } from '@/hooks/use-mobile'
 
+const DESKTOP_DEFAULT_DAYS = 5
+const MOBILE_DEFAULT_DAYS = 3
+
 export default function App() {
   const isMobile = useIsMobile()
   const [isAuthenticated, setIsAuthenticated] = useState(false)
@@ -34,7 +37,7 @@ export default function App() {
     today.setHours(0, 0, 0, 0)
     return today
   })
-  const [daysToShow, setDaysToShow] = useState(5)
+  const [daysToShow, setDaysToShow] = useState(DESKTOP_DEFAULT_DAYS)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [selectedSlot, setSelectedSlot] = useState<{ date: string; slot: number } | null>(null)
   const [selectedEvent, setSelectedEvent] = useState<TimeEvent | null>(null)
@@ -73,9 +76,11 @@ export default function App() {
   // Adjust days based on mobile
   useEffect(() => {
     if (mounted) {
-      setDaysToShow(isMobile ? 1 : 5)
+      setDaysToShow(isMobile ? MOBILE_DEFAULT_DAYS : DESKTOP_DEFAULT_DAYS)
     }
   }, [isMobile, mounted])
+
+  const dayOptions = isMobile ? [1, 2, 3, 4] : [2, 3, 4, 5, 6, 7]
 
   const days = useMemo(() => getWeekDays(startDate, daysToShow), [startDate, daysToShow])
 
@@ -188,24 +193,22 @@ export default function App() {
 
           {/* Controls */}
           <div className="flex items-center gap-2">
-            {/* Days selector - hide on mobile */}
-            {!isMobile && (
-              <Select
-                value={daysToShow.toString()}
-                onValueChange={(v) => setDaysToShow(parseInt(v))}
-              >
-                <SelectTrigger className="h-7 w-20 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[2, 3, 4, 5, 6, 7].map((d) => (
-                    <SelectItem key={d} value={d.toString()}>
-                      {d} days
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+            {/* Days selector */}
+            <Select
+              value={daysToShow.toString()}
+              onValueChange={(v) => setDaysToShow(parseInt(v, 10))}
+            >
+              <SelectTrigger className={`h-7 text-xs ${isMobile ? 'w-16' : 'w-20'}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {dayOptions.map((d) => (
+                  <SelectItem key={d} value={d.toString()}>
+                    {d} days
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
             {/* Quick add button */}
             <Button
