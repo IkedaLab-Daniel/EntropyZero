@@ -1,4 +1,4 @@
-export type EventCategory = 'scheduled' | 'completed' | 'class' | 'coding'
+export type EventCategory = 'scheduled' | 'completed' | 'class' | 'coding' | 'sleep'
 
 export interface TimeEvent {
   id: string
@@ -14,6 +14,7 @@ export const CATEGORIES: { value: EventCategory; label: string; color: string }[
   { value: 'completed', label: 'Completed', color: 'bg-completed' },
   { value: 'class', label: 'Class', color: 'bg-class' },
   { value: 'coding', label: 'Coding/Practice', color: 'bg-coding' },
+  { value: 'sleep', label: 'Sleep', color: 'bg-sleep' },
 ]
 
 export const START_HOUR = 5 // 5 AM

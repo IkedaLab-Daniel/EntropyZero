@@ -43,6 +43,7 @@
   --completed: oklch(0.65 0.18 145);
   --class: oklch(0.7 0.15 85);
   --coding: oklch(0.6 0.2 300);
+  --sleep: oklch(0.64 0.1 220);
 }
 
 .dark {
@@ -84,6 +85,7 @@
   --completed: oklch(0.65 0.18 145);
   --class: oklch(0.7 0.15 85);
   --coding: oklch(0.6 0.2 300);
+  --sleep: oklch(0.64 0.1 220);
 }
 
 @theme inline {
@@ -129,6 +131,7 @@
   --color-completed: var(--completed);
   --color-class: var(--class);
   --color-coding: var(--coding);
+  --color-sleep: var(--sleep);
 }
 
 @layer base {

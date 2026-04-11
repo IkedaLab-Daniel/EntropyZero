@@ -357,12 +357,12 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
                     <div key={cat.value} className="space-y-1">
                       <div className="flex items-center justify-between text-[9px]">
                         <span className="text-muted-foreground">{cat.label}</span>
-                        <span className="font-medium text-foreground">{[8, 6, 5, 5][i]}h</span>
+                        <span className="font-medium text-foreground">{[8, 6, 5, 5, 7][i]}h</span>
                       </div>
                       <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full ${cat.color}`}
-                          style={{ width: `${[100, 75, 62, 62][i]}%` }}
+                          style={{ width: `${[100, 75, 62, 62, 87][i]}%` }}
                         />
                       </div>
                     </div>
