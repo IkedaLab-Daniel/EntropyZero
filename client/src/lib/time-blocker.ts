@@ -5,7 +5,7 @@ export interface TimeEvent {
   title: string
   category: EventCategory
   date: string // ISO date string YYYY-MM-DD
-  startSlot: number // 0-38 (5:00 AM = 0, 11:30 PM = 37)
+  startSlot: number // 0-47 (5:00 AM = 0, 4:30 AM next day = 47)
   duration: number // number of 30-min slots
 }
 
@@ -17,26 +17,33 @@ export const CATEGORIES: { value: EventCategory; label: string; color: string }[
 ]
 
 export const START_HOUR = 5 // 5 AM
-export const END_HOUR = 24 // Midnight
-export const TOTAL_SLOTS = (END_HOUR - START_HOUR) * 2 // 38 slots
+export const HOURS_IN_VIEW = 24
+export const TOTAL_SLOTS = HOURS_IN_VIEW * 2 // 48 slots (5:00 AM to 5:00 AM)
+
+function normalizeHour(hour: number): number {
+  return ((hour % 24) + 24) % 24
+}
+
+function formatHourMinute(hour24: number, minutes: number): string {
+  const h = hour24 % 12 || 12
+  const ampm = hour24 < 12 ? 'AM' : 'PM'
+  return `${h}:${minutes.toString().padStart(2, '0')} ${ampm}`
+}
 
 export function generateTimeSlots(): string[] {
   const slots: string[] = []
-  for (let hour = START_HOUR; hour < END_HOUR; hour++) {
-    const h = hour % 12 || 12
-    const ampm = hour < 12 ? 'AM' : 'PM'
-    slots.push(`${h}:00 ${ampm}`)
-    slots.push(`${h}:30 ${ampm}`)
+  for (let slot = 0; slot < TOTAL_SLOTS; slot++) {
+    const hour = normalizeHour(START_HOUR + Math.floor(slot / 2))
+    const minutes = (slot % 2) * 30
+    slots.push(formatHourMinute(hour, minutes))
   }
   return slots
 }
 
 export function slotToTime(slot: number): string {
-  const hour = START_HOUR + Math.floor(slot / 2)
+  const hour = normalizeHour(START_HOUR + Math.floor(slot / 2))
   const minutes = (slot % 2) * 30
-  const h = hour % 12 || 12
-  const ampm = hour < 12 ? 'AM' : 'PM'
-  return `${h}:${minutes.toString().padStart(2, '0')} ${ampm}`
+  return formatHourMinute(hour, minutes)
 }
 
 export function formatDate(date: Date): string {

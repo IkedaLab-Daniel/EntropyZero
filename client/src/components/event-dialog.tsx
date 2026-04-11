@@ -25,6 +25,7 @@ import {
   CATEGORIES,
   slotToTime,
   generateId,
+  TOTAL_SLOTS,
 } from '@/lib/time-blocker'
 
 interface EventDialogProps {
@@ -50,6 +51,9 @@ export function EventDialog({
   const [category, setCategory] = useState<EventCategory>('scheduled')
   const [duration, setDuration] = useState('1')
 
+  const effectiveStartSlot = existingEvent?.startSlot ?? startSlot
+  const maxDuration = Math.max(1, Math.min(6, TOTAL_SLOTS - effectiveStartSlot))
+
   useEffect(() => {
     if (existingEvent) {
       setTitle(existingEvent.title)
@@ -62,6 +66,14 @@ export function EventDialog({
     }
   }, [existingEvent, open])
 
+  useEffect(() => {
+    setDuration((prev) => {
+      const parsed = parseInt(prev, 10)
+      if (Number.isNaN(parsed) || parsed < 1) return '1'
+      return Math.min(parsed, maxDuration).toString()
+    })
+  }, [maxDuration])
+
   const handleSave = () => {
     if (!title.trim()) return
     const event: TimeEvent = {
@@ -69,8 +81,8 @@ export function EventDialog({
       title: title.trim(),
       category,
       date: existingEvent?.date || date,
-      startSlot: existingEvent?.startSlot ?? startSlot,
-      duration: parseInt(duration),
+      startSlot: effectiveStartSlot,
+      duration: Math.min(parseInt(duration, 10) || 1, maxDuration),
     }
     onSave(event)
     onOpenChange(false)
@@ -91,7 +103,7 @@ export function EventDialog({
             {existingEvent ? 'Edit Event' : 'New Event'}
           </DialogTitle>
           <DialogDescription className="text-muted-foreground text-xs">
-            {slotToTime(existingEvent?.startSlot ?? startSlot)} on {existingEvent?.date || date}
+            {slotToTime(effectiveStartSlot)} on {existingEvent?.date || date}
           </DialogDescription>
         </DialogHeader>
 
@@ -142,7 +154,7 @@ export function EventDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {[1, 2, 3, 4, 5, 6].map((d) => (
+                {Array.from({ length: maxDuration }, (_, i) => i + 1).map((d) => (
                   <SelectItem key={d} value={d.toString()}>
                     {d * 30} minutes
                   </SelectItem>
