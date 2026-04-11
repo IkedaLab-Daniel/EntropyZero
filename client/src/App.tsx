@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { ChevronLeft, ChevronRight, Calendar, Plus, BarChart3, LogOut } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Calendar, Plus, BarChart3, LogOut, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AuthPage } from '@/components/auth-page'
 import { supabase } from '@/lib/supabase'
@@ -10,6 +10,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
 import { TimeGrid } from '@/components/time-grid'
 import { EventDialog } from '@/components/event-dialog'
 import { AnalyticsSidebar } from '@/components/analytics-sidebar'
@@ -43,6 +51,7 @@ export default function App() {
   const [selectedEvent, setSelectedEvent] = useState<TimeEvent | null>(null)
   const [mounted, setMounted] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [mobileViewOpen, setMobileViewOpen] = useState(false)
 
   // Load events from localStorage on mount
   useEffect(() => {
@@ -83,6 +92,24 @@ export default function App() {
   const dayOptions = isMobile ? [1, 2, 3, 4] : [2, 3, 4, 5, 6, 7]
 
   const days = useMemo(() => getWeekDays(startDate, daysToShow), [startDate, daysToShow])
+
+  const mobileRangeLabel = useMemo(() => {
+    if (days.length === 0) return 'Today'
+    if (days.length === 1) {
+      return days[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    }
+
+    const first = days[0]
+    const last = days[days.length - 1]
+    const firstMonth = first.toLocaleDateString('en-US', { month: 'short' })
+    const lastMonth = last.toLocaleDateString('en-US', { month: 'short' })
+
+    if (firstMonth === lastMonth) {
+      return `${firstMonth} ${first.getDate()}-${last.getDate()}`
+    }
+
+    return `${firstMonth} ${first.getDate()}-${lastMonth} ${last.getDate()}`
+  }, [days])
 
   const navigateDays = useCallback((direction: 'prev' | 'next') => {
     setStartDate((prev) => {
@@ -152,108 +179,214 @@ export default function App() {
   return (
     <main className="min-h-screen bg-background flex flex-col">
       {/* Header */}
-      <header className="flex-shrink-0 border-b border-border px-3 py-2 sm:px-4 sm:py-3">
-        <div className="flex items-center justify-between gap-2">
-          {/* Title and navigation */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <h1 className="text-sm sm:text-base font-semibold text-foreground tracking-tight">
-              WakeUp
-            </h1>
-            
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                onClick={() => navigateDays('prev')}
-              >
-                <ChevronLeft className="h-4 w-4" />
-                <span className="sr-only">Previous days</span>
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs"
-                onClick={goToToday}
-              >
-                <Calendar className="h-3.5 w-3.5 mr-1" />
-                Today
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                onClick={() => navigateDays('next')}
-              >
-                <ChevronRight className="h-4 w-4" />
-                <span className="sr-only">Next days</span>
-              </Button>
-            </div>
-          </div>
-
-          {/* Controls */}
-          <div className="flex items-center gap-2">
-            {/* Days selector */}
-            <Select
-              value={daysToShow.toString()}
-              onValueChange={(v) => setDaysToShow(parseInt(v, 10))}
-            >
-              <SelectTrigger className={`h-7 text-xs ${isMobile ? 'w-16' : 'w-20'}`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {dayOptions.map((d) => (
-                  <SelectItem key={d} value={d.toString()}>
-                    {d} days
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* Quick add button */}
+      <header className="shrink-0 border-b border-border px-3 py-2 sm:px-4 sm:py-3">
+        {isMobile ? (
+          <div className="flex items-center gap-1.5">
             <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={() => navigateDays('prev')}
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span className="sr-only">Previous days</span>
+            </Button>
+
+            <Button
+              variant="ghost"
               size="sm"
-              className="h-7 px-2 text-xs"
+              className="h-8 px-2 text-xs flex-1 min-w-0"
+              onClick={goToToday}
+            >
+              <Calendar className="h-3.5 w-3.5 mr-1.5 shrink-0" />
+              <span className="truncate">{mobileRangeLabel}</span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={() => navigateDays('next')}
+            >
+              <ChevronRight className="h-4 w-4" />
+              <span className="sr-only">Next days</span>
+            </Button>
+
+            <Button
+              size="icon"
+              className="h-8 w-8"
               onClick={() => {
                 setSelectedSlot({ date: formatDate(new Date()), slot: 8 }) // 9 AM default
                 setSelectedEvent(null)
                 setDialogOpen(true)
               }}
             >
-              <Plus className="h-3.5 w-3.5 mr-1" />
-              <span className="hidden sm:inline">Add</span>
+              <Plus className="h-4 w-4" />
+              <span className="sr-only">Add event</span>
             </Button>
 
-            {/* Analytics toggle - mobile only */}
-            {isMobile && (
-              <Button
-                variant={sidebarOpen ? 'secondary' : 'ghost'}
-                size="icon"
-                className="h-7 w-7"
-                onClick={() => setSidebarOpen(!sidebarOpen)}
-              >
-                <BarChart3 className="h-4 w-4" />
-                <span className="sr-only">Toggle analytics</span>
-              </Button>
-            )}
+            <Sheet open={mobileViewOpen} onOpenChange={setMobileViewOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8">
+                  <Settings2 className="h-4 w-4" />
+                  <span className="sr-only">Open view options</span>
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="bottom" className="rounded-t-lg pb-5">
+                <SheetHeader className="pb-2">
+                  <SheetTitle className="text-sm">View Options</SheetTitle>
+                  <SheetDescription className="text-xs">
+                    Adjust your day range and quick actions.
+                  </SheetDescription>
+                </SheetHeader>
 
-            {/* Sign out button */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-foreground"
-              onClick={handleSignOut}
-            >
-              <LogOut className="h-4 w-4" />
-              <span className="sr-only">Sign out</span>
-            </Button>
+                <div className="px-4 space-y-3">
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-muted-foreground">Days to show</p>
+                    <Select
+                      value={daysToShow.toString()}
+                      onValueChange={(v) => setDaysToShow(parseInt(v, 10))}
+                    >
+                      <SelectTrigger className="h-9 w-full text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {dayOptions.map((d) => (
+                          <SelectItem key={d} value={d.toString()}>
+                            {d} days
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="h-9"
+                      onClick={() => {
+                        goToToday()
+                        setMobileViewOpen(false)
+                      }}
+                    >
+                      <Calendar className="h-3.5 w-3.5 mr-1.5" />
+                      Today
+                    </Button>
+                    <Button
+                      variant={sidebarOpen ? 'secondary' : 'ghost'}
+                      size="sm"
+                      className="h-9"
+                      onClick={() => setSidebarOpen((prev) => !prev)}
+                    >
+                      <BarChart3 className="h-3.5 w-3.5 mr-1.5" />
+                      {sidebarOpen ? 'Hide Stats' : 'Show Stats'}
+                    </Button>
+                  </div>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 w-full justify-start text-muted-foreground hover:text-foreground"
+                    onClick={handleSignOut}
+                  >
+                    <LogOut className="h-3.5 w-3.5 mr-1.5" />
+                    Sign out
+                  </Button>
+                </div>
+              </SheetContent>
+            </Sheet>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            {/* Title and navigation */}
+            <div className="flex items-center gap-2 sm:gap-3">
+              <h1 className="text-sm sm:text-base font-semibold text-foreground tracking-tight">
+                WakeUp
+              </h1>
+
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => navigateDays('prev')}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  <span className="sr-only">Previous days</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  onClick={goToToday}
+                >
+                  <Calendar className="h-3.5 w-3.5 mr-1" />
+                  Today
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => navigateDays('next')}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                  <span className="sr-only">Next days</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* Controls */}
+            <div className="flex items-center gap-2">
+              {/* Days selector */}
+              <Select
+                value={daysToShow.toString()}
+                onValueChange={(v) => setDaysToShow(parseInt(v, 10))}
+              >
+                <SelectTrigger className="h-7 w-20 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {dayOptions.map((d) => (
+                    <SelectItem key={d} value={d.toString()}>
+                      {d} days
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Quick add button */}
+              <Button
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  setSelectedSlot({ date: formatDate(new Date()), slot: 8 }) // 9 AM default
+                  setSelectedEvent(null)
+                  setDialogOpen(true)
+                }}
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                <span>Add</span>
+              </Button>
+
+              {/* Sign out button */}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                onClick={handleSignOut}
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="sr-only">Sign out</span>
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Legend */}
         <div className="flex items-center gap-3 mt-2 overflow-x-auto pb-1">
           {CATEGORIES.map((cat) => (
-            <div key={cat.value} className="flex items-center gap-1.5 flex-shrink-0">
+            <div key={cat.value} className="flex items-center gap-1.5 shrink-0">
               <span className={`w-2.5 h-2.5 rounded-full ${cat.color}`} />
               <span className="text-[10px] text-muted-foreground">{cat.label}</span>
             </div>
