@@ -203,6 +203,16 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
+function formatDurationFromSlots(slots: number): string {
+  const totalMinutes = slots * 30
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+
+  if (hours === 0) return `${minutes}m`
+  if (minutes === 0) return `${hours}h`
+  return `${hours}h ${minutes}m`
+}
+
 function EventPill({ event, color, onOpen, onUpdate, slotHeight }: EventPillProps) {
   const [draft, setDraft] = useState<{ startSlot: number; duration: number } | null>(null)
 
@@ -222,6 +232,7 @@ function EventPill({ event, color, onOpen, onUpdate, slotHeight }: EventPillProp
   const activeDuration = draft?.duration ?? event.duration
   const height = activeDuration * slotHeight - 2
   const top = activeStartSlot * slotHeight + 1
+  const durationLabel = formatDurationFromSlots(activeDuration)
 
   const startInteraction = (e: React.PointerEvent, mode: InteractionMode) => {
     if (e.button !== 0) return
@@ -334,7 +345,11 @@ function EventPill({ event, color, onOpen, onUpdate, slotHeight }: EventPillProp
         top,
       }}
     >
-      <span className="text-background line-clamp-2 drop-shadow-sm pr-3">{event.title}</span>
+      <span className="text-background line-clamp-2 drop-shadow-sm pr-10">{event.title}</span>
+
+      <span className="absolute top-0.5 right-1 rounded bg-background/25 px-1 py-0 text-[9px] text-background/95 leading-none">
+        {durationLabel}
+      </span>
 
       <span
         className="absolute inset-x-1 bottom-0 h-2 cursor-row-resize opacity-80 hover:opacity-100"

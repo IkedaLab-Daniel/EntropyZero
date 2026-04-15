@@ -219,9 +219,9 @@ export default function App() {
   }
 
   return (
-    <main className="min-h-screen bg-background flex flex-col">
+    <main className="h-screen bg-background flex flex-col overflow-hidden">
       {/* Header */}
-      <header className="shrink-0 border-b border-border px-3 py-2 sm:px-4 sm:py-3">
+      <header className="shrink-0 sticky top-0 z-40 border-b border-border bg-background px-3 py-2 sm:px-4 sm:py-3">
         {isMobile ? (
           <div className="flex items-center gap-1.5">
             <Button
@@ -437,9 +437,9 @@ export default function App() {
       </header>
 
       {/* Main Content: Time Grid + Sidebar */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Time Grid */}
-        <div className="flex-1 overflow-auto">
+        <div className="flex-1 min-w-0 overflow-auto scrollbar-soft">
           <TimeGrid
             days={days}
             events={events}

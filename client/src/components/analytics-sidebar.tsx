@@ -125,7 +125,7 @@ export function AnalyticsSidebar({ events, tasks, onAddTask, onToggleTask, onDel
   }, [events])
 
   return (
-    <aside className="w-[280px] flex-shrink-0 bg-muted/40 border-l border-border p-4 overflow-y-auto">
+    <aside className="h-full w-70 shrink-0 bg-muted/40 border-l border-border p-4 overflow-y-auto scrollbar-soft">
       {/* Section: Tasks */}
       <div className="mb-4">
         <h2 className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium mb-3">
@@ -156,7 +156,7 @@ export function AnalyticsSidebar({ events, tasks, onAddTask, onToggleTask, onDel
           </Button>
         </div>
 
-        <div className="space-y-1.5 max-h-[220px] overflow-y-auto pr-1">
+        <div className="space-y-1.5 max-h-55 overflow-y-auto pr-1">
           {sortedTasks.length === 0 ? (
             <div className="text-[11px] text-muted-foreground bg-background/60 border border-border rounded-md px-2 py-2">
               No tasks yet. Add one to track it.
