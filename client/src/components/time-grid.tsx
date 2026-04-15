@@ -1,11 +1,13 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   TimeEvent,
   CATEGORIES,
   generateTimeSlots,
   formatDate,
+  START_HOUR,
+  HOURS_IN_VIEW,
 } from '@/lib/time-blocker'
 import { cn } from '@/lib/utils'
 
@@ -19,7 +21,43 @@ interface TimeGridProps {
 const SLOT_HEIGHT = 24 // px
 
 export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridProps) {
+  const [now, setNow] = useState(() => new Date())
+
+  useEffect(() => {
+    const updateNow = () => setNow(new Date())
+    updateNow()
+
+    const timer = setInterval(updateNow, 60 * 1000)
+    return () => clearInterval(timer)
+  }, [])
+
   const timeSlots = useMemo(() => generateTimeSlots(), [])
+
+  const nowMarker = useMemo(() => {
+    const current = new Date(now)
+    const anchorDate = new Date(current)
+    anchorDate.setHours(0, 0, 0, 0)
+
+    // This planner's "day" runs from 5:00 AM to next-day 4:59 AM.
+    if (current.getHours() < START_HOUR) {
+      anchorDate.setDate(anchorDate.getDate() - 1)
+    }
+
+    const windowStart = new Date(anchorDate)
+    windowStart.setHours(START_HOUR, 0, 0, 0)
+
+    const minutesFromWindowStart = (current.getTime() - windowStart.getTime()) / 60000
+    if (minutesFromWindowStart < 0 || minutesFromWindowStart > HOURS_IN_VIEW * 60) {
+      return null
+    }
+
+    return {
+      dateStr: formatDate(anchorDate),
+      topPx: (minutesFromWindowStart / 30) * SLOT_HEIGHT,
+      label: current.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+      todayDateStr: formatDate(current),
+    }
+  }, [now])
 
   const eventsByDateAndSlot = useMemo(() => {
     const map: Record<string, TimeEvent[]> = {}
@@ -60,13 +98,15 @@ export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridPr
       <div className="flex-1 flex overflow-x-auto">
         {days.map((day, dayIndex) => {
           const dateStr = formatDate(day)
-          const isToday = formatDate(new Date()) === dateStr
+          const isToday = nowMarker?.todayDateStr === dateStr
+          const showNowMarker = nowMarker?.dateStr === dateStr
 
           return (
             <div
               key={dateStr}
               className={cn(
                 'flex-1 min-w-[100px] border-r border-border last:border-r-0',
+                showNowMarker && 'bg-secondary/10',
                 dayIndex > 0 && 'border-l border-border'
               )}
             >
@@ -74,7 +114,8 @@ export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridPr
               <div
                 className={cn(
                   'h-8 flex items-center justify-center border-b border-border text-xs font-medium sticky top-0 bg-background z-10',
-                  isToday && 'bg-secondary text-foreground'
+                  isToday && 'bg-secondary text-foreground',
+                  showNowMarker && 'ring-1 ring-inset ring-primary/40'
                 )}
               >
                 <span className={cn(isToday && 'bg-primary text-primary-foreground px-2 py-0.5 rounded-full text-[10px]')}>
@@ -113,6 +154,21 @@ export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridPr
                     </div>
                   )
                 })}
+
+                {showNowMarker && nowMarker && (
+                  <div
+                    className="pointer-events-none absolute inset-x-0 z-30"
+                    style={{ top: nowMarker.topPx }}
+                  >
+                    <div className="relative">
+                      <div className="absolute left-0.5 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-destructive shadow-sm" />
+                      <div className="h-0.5 bg-destructive/90" />
+                      <div className="absolute right-1 top-1/2 -translate-y-1/2 rounded bg-background/95 border border-destructive/30 px-1 py-0 text-[9px] font-medium text-destructive">
+                        Now {nowMarker.label}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )
