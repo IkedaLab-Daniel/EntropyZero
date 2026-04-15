@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/select'
 import {
   TimeEvent,
+  Task,
   EventCategory,
   CATEGORIES,
   slotToTime,
@@ -36,6 +37,7 @@ interface EventDialogProps {
   existingEvent?: TimeEvent | null
   date: string
   startSlot: number
+  tasks: Task[]
 }
 
 export function EventDialog({
@@ -46,10 +48,17 @@ export function EventDialog({
   existingEvent,
   date,
   startSlot,
+  tasks,
 }: EventDialogProps) {
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState<EventCategory>('scheduled')
   const [duration, setDuration] = useState('1')
+  const [taskSuggestionId, setTaskSuggestionId] = useState<string | undefined>(undefined)
+
+  const uncompletedTasks = useMemo(
+    () => tasks.filter((task) => !task.completed),
+    [tasks]
+  )
 
   const effectiveStartSlot = existingEvent?.startSlot ?? startSlot
   const maxDuration = Math.max(1, Math.min(6, TOTAL_SLOTS - effectiveStartSlot))
@@ -63,6 +72,7 @@ export function EventDialog({
       setTitle('')
       setCategory('scheduled')
       setDuration('1')
+      setTaskSuggestionId(undefined)
     }
   }, [existingEvent, open])
 
@@ -88,6 +98,14 @@ export function EventDialog({
     onOpenChange(false)
   }
 
+  const handleTaskSuggestion = (taskId: string) => {
+    setTaskSuggestionId(taskId)
+    const selectedTask = uncompletedTasks.find((task) => task.id === taskId)
+    if (selectedTask) {
+      setTitle(selectedTask.title)
+    }
+  }
+
   const handleDelete = () => {
     if (existingEvent && onDelete) {
       onDelete(existingEvent.id)
@@ -108,6 +126,26 @@ export function EventDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-4 py-2">
+          {!existingEvent && uncompletedTasks.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="task-suggestion" className="text-xs text-muted-foreground">
+                Quick fill from Tasks
+              </Label>
+              <Select value={taskSuggestionId} onValueChange={handleTaskSuggestion}>
+                <SelectTrigger id="task-suggestion" className="h-9 bg-secondary border-border w-full">
+                  <SelectValue placeholder="Select an uncompleted task..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {uncompletedTasks.map((task) => (
+                    <SelectItem key={task.id} value={task.id}>
+                      {task.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="flex flex-col gap-2">
             <Label htmlFor="title" className="text-xs text-muted-foreground">
               Title

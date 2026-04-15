@@ -24,11 +24,15 @@ import { AnalyticsSidebar } from '@/components/analytics-sidebar'
 import { AIAssistant } from '@/components/ai-assistant'
 import {
   TimeEvent,
+  Task,
   CATEGORIES,
   getWeekDays,
   formatDate,
+  generateId,
   loadEvents,
+  loadTasks,
   saveEvents,
+  saveTasks,
 } from '@/lib/time-blocker'
 import { useIsMobile } from '@/hooks/use-mobile'
 
@@ -40,6 +44,7 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [authLoading, setAuthLoading] = useState(true)
   const [events, setEvents] = useState<TimeEvent[]>([])
+  const [tasks, setTasks] = useState<Task[]>([])
   const [startDate, setStartDate] = useState(() => {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -53,11 +58,11 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [mobileViewOpen, setMobileViewOpen] = useState(false)
 
-  // Load events from localStorage on mount
+  // Load events and tasks from localStorage on mount
   useEffect(() => {
     setMounted(true)
-    const stored = loadEvents()
-    setEvents(stored)
+    setEvents(loadEvents())
+    setTasks(loadTasks())
   }, [])
 
   useEffect(() => {
@@ -151,6 +156,43 @@ export default function App() {
       const updated = prev.filter((e) => e.id !== id)
       saveEvents(updated)
       return updated
+    })
+  }, [])
+
+  const handleAddTask = useCallback((title: string) => {
+    const trimmed = title.trim()
+    if (!trimmed) return
+
+    setTasks((prev) => {
+      const next = [
+        {
+          id: `task-${generateId()}`,
+          title: trimmed,
+          completed: false,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]
+      saveTasks(next)
+      return next
+    })
+  }, [])
+
+  const handleToggleTask = useCallback((id: string) => {
+    setTasks((prev) => {
+      const next = prev.map((task) => (
+        task.id === id ? { ...task, completed: !task.completed } : task
+      ))
+      saveTasks(next)
+      return next
+    })
+  }, [])
+
+  const handleDeleteTask = useCallback((id: string) => {
+    setTasks((prev) => {
+      const next = prev.filter((task) => task.id !== id)
+      saveTasks(next)
+      return next
     })
   }, [])
 
@@ -409,7 +451,13 @@ export default function App() {
 
         {/* Analytics Sidebar - desktop always visible, mobile toggled */}
         {(!isMobile || sidebarOpen) && (
-          <AnalyticsSidebar events={events} />
+          <AnalyticsSidebar
+            events={events}
+            tasks={tasks}
+            onAddTask={handleAddTask}
+            onToggleTask={handleToggleTask}
+            onDeleteTask={handleDeleteTask}
+          />
         )}
       </div>
 
@@ -422,6 +470,7 @@ export default function App() {
         existingEvent={selectedEvent}
         date={selectedSlot?.date || formatDate(new Date())}
         startSlot={selectedSlot?.slot ?? 8}
+        tasks={tasks}
       />
 
       {/* AI Assistant */}

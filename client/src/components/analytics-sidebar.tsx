@@ -1,12 +1,19 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
-import { TimeEvent, CATEGORIES } from '@/lib/time-blocker'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { TimeEvent, Task, CATEGORIES } from '@/lib/time-blocker'
+import { Check, Plus, Trash2 } from 'lucide-react'
 
 interface AnalyticsSidebarProps {
   events: TimeEvent[]
+  tasks: Task[]
+  onAddTask: (title: string) => void
+  onToggleTask: (id: string) => void
+  onDeleteTask: (id: string) => void
 }
 
 function getWeekBounds(): { start: Date; end: Date; days: Date[] } {
@@ -37,7 +44,29 @@ function formatDateStr(date: Date): string {
   return date.toISOString().split('T')[0]
 }
 
-export function AnalyticsSidebar({ events }: AnalyticsSidebarProps) {
+export function AnalyticsSidebar({ events, tasks, onAddTask, onToggleTask, onDeleteTask }: AnalyticsSidebarProps) {
+  const [taskTitle, setTaskTitle] = useState('')
+
+  const sortedTasks = useMemo(() => {
+    return [...tasks].sort((a, b) => {
+      if (a.completed !== b.completed) {
+        return a.completed ? 1 : -1
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    })
+  }, [tasks])
+
+  const uncompletedCount = useMemo(
+    () => tasks.filter((task) => !task.completed).length,
+    [tasks]
+  )
+
+  const handleAddTaskClick = () => {
+    if (!taskTitle.trim()) return
+    onAddTask(taskTitle)
+    setTaskTitle('')
+  }
+
   const stats = useMemo(() => {
     const { start, end, days } = getWeekBounds()
     const startStr = formatDateStr(start)
@@ -97,6 +126,84 @@ export function AnalyticsSidebar({ events }: AnalyticsSidebarProps) {
 
   return (
     <aside className="w-[280px] flex-shrink-0 bg-muted/40 border-l border-border p-4 overflow-y-auto">
+      {/* Section: Tasks */}
+      <div className="mb-4">
+        <h2 className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium mb-3">
+          Tasks ({uncompletedCount} open)
+        </h2>
+
+        <div className="flex gap-2 mb-3">
+          <Input
+            value={taskTitle}
+            onChange={(e) => setTaskTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                handleAddTaskClick()
+              }
+            }}
+            placeholder="Add a task..."
+            className="h-8 text-xs bg-background"
+          />
+          <Button
+            size="icon"
+            className="h-8 w-8"
+            onClick={handleAddTaskClick}
+            disabled={!taskTitle.trim()}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="sr-only">Add task</span>
+          </Button>
+        </div>
+
+        <div className="space-y-1.5 max-h-[220px] overflow-y-auto pr-1">
+          {sortedTasks.length === 0 ? (
+            <div className="text-[11px] text-muted-foreground bg-background/60 border border-border rounded-md px-2 py-2">
+              No tasks yet. Add one to track it.
+            </div>
+          ) : (
+            sortedTasks.map((task) => (
+              <div
+                key={task.id}
+                className="flex items-center gap-1.5 bg-background/60 border border-border rounded-md px-2 py-1.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => onToggleTask(task.id)}
+                  className={`h-4 w-4 rounded border flex items-center justify-center transition-colors ${
+                    task.completed
+                      ? 'bg-completed border-completed text-background'
+                      : 'border-border hover:border-foreground/40'
+                  }`}
+                  aria-label={task.completed ? 'Mark task as open' : 'Mark task as completed'}
+                >
+                  {task.completed && <Check className="h-3 w-3" />}
+                </button>
+
+                <span
+                  className={`flex-1 text-[11px] leading-tight ${
+                    task.completed ? 'text-muted-foreground line-through' : 'text-foreground'
+                  }`}
+                >
+                  {task.title}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => onDeleteTask(task.id)}
+                  className="text-muted-foreground hover:text-destructive transition-colors"
+                  aria-label="Delete task"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <Separator className="my-4" />
+
       {/* Section: Summary Stats */}
       <div className="mb-4">
         <h2 className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium mb-3">

@@ -9,6 +9,13 @@ export interface TimeEvent {
   duration: number // number of 30-min slots
 }
 
+export interface Task {
+  id: string
+  title: string
+  completed: boolean
+  createdAt: string // ISO datetime string
+}
+
 export const CATEGORIES: { value: EventCategory; label: string; color: string }[] = [
   { value: 'scheduled', label: 'Scheduled', color: 'bg-scheduled' },
   { value: 'completed', label: 'Completed', color: 'bg-completed' },
@@ -72,6 +79,7 @@ export function generateId(): string {
 }
 
 const STORAGE_KEY = 'time-blocker-events'
+const TASKS_STORAGE_KEY = 'time-blocker-tasks'
 
 export function loadEvents(): TimeEvent[] {
   if (typeof window === 'undefined') return []
@@ -87,4 +95,28 @@ export function loadEvents(): TimeEvent[] {
 export function saveEvents(events: TimeEvent[]): void {
   if (typeof window === 'undefined') return
   localStorage.setItem(STORAGE_KEY, JSON.stringify(events))
+}
+
+export function loadTasks(): Task[] {
+  if (typeof window === 'undefined') return []
+  const stored = localStorage.getItem(TASKS_STORAGE_KEY)
+  if (!stored) return []
+  try {
+    const parsed = JSON.parse(stored)
+    if (!Array.isArray(parsed)) return []
+
+    return parsed.filter((task): task is Task => (
+      typeof task?.id === 'string' &&
+      typeof task?.title === 'string' &&
+      typeof task?.completed === 'boolean' &&
+      typeof task?.createdAt === 'string'
+    ))
+  } catch {
+    return []
+  }
+}
+
+export function saveTasks(tasks: Task[]): void {
+  if (typeof window === 'undefined') return
+  localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks))
 }
