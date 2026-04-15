@@ -403,6 +403,7 @@ export default function App() {
             events={events}
             onSlotClick={handleSlotClick}
             onEventClick={handleEventClick}
+            onEventUpdate={handleSaveEvent}
           />
         </div>
 

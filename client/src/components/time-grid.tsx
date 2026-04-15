@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   TimeEvent,
   CATEGORIES,
@@ -8,6 +8,7 @@ import {
   formatDate,
   START_HOUR,
   HOURS_IN_VIEW,
+  TOTAL_SLOTS,
 } from '@/lib/time-blocker'
 import { cn } from '@/lib/utils'
 
@@ -16,11 +17,12 @@ interface TimeGridProps {
   events: TimeEvent[]
   onSlotClick: (date: string, slot: number) => void
   onEventClick: (event: TimeEvent) => void
+  onEventUpdate: (event: TimeEvent) => void
 }
 
 const SLOT_HEIGHT = 24 // px
 
-export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridProps) {
+export function TimeGrid({ days, events, onSlotClick, onEventClick, onEventUpdate }: TimeGridProps) {
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
@@ -59,13 +61,17 @@ export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridPr
     }
   }, [now])
 
-  const eventsByDateAndSlot = useMemo(() => {
+  const eventsByDate = useMemo(() => {
     const map: Record<string, TimeEvent[]> = {}
     events.forEach((event) => {
-      const key = `${event.date}-${event.startSlot}`
-      if (!map[key]) map[key] = []
-      map[key].push(event)
+      if (!map[event.date]) map[event.date] = []
+      map[event.date].push(event)
     })
+
+    Object.keys(map).forEach((date) => {
+      map[date].sort((a, b) => a.startSlot - b.startSlot || a.duration - b.duration)
+    })
+
     return map
   }, [events])
 
@@ -76,7 +82,7 @@ export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridPr
   return (
     <div className="flex flex-1 overflow-hidden">
       {/* Time labels column */}
-      <div className="flex-shrink-0 w-14 border-r border-border">
+      <div className="shrink-0 w-14 border-r border-border">
         <div className="h-8 border-b border-border" /> {/* Header spacer */}
         <div className="relative">
           {timeSlots.map((time, i) => (
@@ -100,12 +106,13 @@ export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridPr
           const dateStr = formatDate(day)
           const isToday = nowMarker?.todayDateStr === dateStr
           const showNowMarker = nowMarker?.dateStr === dateStr
+          const dayEvents = eventsByDate[dateStr] || []
 
           return (
             <div
               key={dateStr}
               className={cn(
-                'flex-1 min-w-[100px] border-r border-border last:border-r-0',
+                'flex-1 min-w-25 border-r border-border last:border-r-0',
                 showNowMarker && 'bg-secondary/10',
                 dayIndex > 0 && 'border-l border-border'
               )}
@@ -126,9 +133,6 @@ export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridPr
               {/* Time slots */}
               <div className="relative">
                 {timeSlots.map((_, slotIndex) => {
-                  const eventKey = `${dateStr}-${slotIndex}`
-                  const slotEvents = eventsByDateAndSlot[eventKey] || []
-
                   return (
                     <div
                       key={slotIndex}
@@ -138,22 +142,22 @@ export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridPr
                       )}
                       style={{ height: SLOT_HEIGHT }}
                       onClick={() => onSlotClick(dateStr, slotIndex)}
-                    >
-                      {slotEvents.map((event) => (
-                        <EventPill
-                          key={event.id}
-                          event={event}
-                          color={getCategoryColor(event.category)}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onEventClick(event)
-                          }}
-                          slotHeight={SLOT_HEIGHT}
-                        />
-                      ))}
-                    </div>
+                    />
                   )
                 })}
+
+                <div className="pointer-events-none absolute inset-0 z-20">
+                  {dayEvents.map((event) => (
+                    <EventPill
+                      key={event.id}
+                      event={event}
+                      color={getCategoryColor(event.category)}
+                      onOpen={onEventClick}
+                      onUpdate={onEventUpdate}
+                      slotHeight={SLOT_HEIGHT}
+                    />
+                  ))}
+                </div>
 
                 {showNowMarker && nowMarker && (
                   <div
@@ -181,26 +185,164 @@ export function TimeGrid({ days, events, onSlotClick, onEventClick }: TimeGridPr
 interface EventPillProps {
   event: TimeEvent
   color: string
-  onClick: (e: React.MouseEvent) => void
+  onOpen: (event: TimeEvent) => void
+  onUpdate: (event: TimeEvent) => void
   slotHeight: number
 }
 
-function EventPill({ event, color, onClick, slotHeight }: EventPillProps) {
-  const height = event.duration * slotHeight - 2
+type InteractionMode = 'drag' | 'resize'
+
+interface InteractionState {
+  mode: InteractionMode
+  startY: number
+  initialStartSlot: number
+  initialDuration: number
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+function EventPill({ event, color, onOpen, onUpdate, slotHeight }: EventPillProps) {
+  const [draft, setDraft] = useState<{ startSlot: number; duration: number } | null>(null)
+
+  const interactionRef = useRef<InteractionState | null>(null)
+  const draftRef = useRef<{ startSlot: number; duration: number } | null>(null)
+  const isInteractingRef = useRef(false)
+  const suppressClickRef = useRef(false)
+
+  useEffect(() => {
+    if (!isInteractingRef.current) {
+      setDraft(null)
+      draftRef.current = null
+    }
+  }, [event.startSlot, event.duration])
+
+  const activeStartSlot = draft?.startSlot ?? event.startSlot
+  const activeDuration = draft?.duration ?? event.duration
+  const height = activeDuration * slotHeight - 2
+  const top = activeStartSlot * slotHeight + 1
+
+  const startInteraction = (e: React.PointerEvent, mode: InteractionMode) => {
+    if (e.button !== 0) return
+
+    e.preventDefault()
+    e.stopPropagation()
+
+    const initialStartSlot = draft?.startSlot ?? event.startSlot
+    const initialDuration = draft?.duration ?? event.duration
+
+    interactionRef.current = {
+      mode,
+      startY: e.clientY,
+      initialStartSlot,
+      initialDuration,
+    }
+
+    isInteractingRef.current = true
+    suppressClickRef.current = false
+    document.body.style.userSelect = 'none'
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const interaction = interactionRef.current
+      if (!interaction) return
+
+      const deltaSlots = Math.round((moveEvent.clientY - interaction.startY) / slotHeight)
+      const hasMovement = deltaSlots !== 0
+
+      if (interaction.mode === 'drag') {
+        const nextStartSlot = clamp(
+          interaction.initialStartSlot + deltaSlots,
+          0,
+          TOTAL_SLOTS - interaction.initialDuration
+        )
+
+        const nextDraft = {
+          startSlot: nextStartSlot,
+          duration: interaction.initialDuration,
+        }
+        setDraft(nextDraft)
+        draftRef.current = nextDraft
+      } else {
+        const nextDuration = clamp(
+          interaction.initialDuration + deltaSlots,
+          1,
+          TOTAL_SLOTS - interaction.initialStartSlot
+        )
+
+        const nextDraft = {
+          startSlot: interaction.initialStartSlot,
+          duration: nextDuration,
+        }
+        setDraft(nextDraft)
+        draftRef.current = nextDraft
+      }
+
+      if (hasMovement) {
+        suppressClickRef.current = true
+      }
+    }
+
+    const handlePointerUp = () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+      document.body.style.userSelect = ''
+      isInteractingRef.current = false
+
+      const finalDraft = draftRef.current
+      interactionRef.current = null
+      setDraft(null)
+      draftRef.current = null
+
+      if (!finalDraft) return
+
+      if (
+        finalDraft.startSlot !== event.startSlot ||
+        finalDraft.duration !== event.duration
+      ) {
+        onUpdate({
+          ...event,
+          startSlot: finalDraft.startSlot,
+          duration: finalDraft.duration,
+        })
+      }
+    }
+
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+  }
+
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false
+      return
+    }
+    onOpen(event)
+  }
 
   return (
     <button
-      onClick={onClick}
+      onClick={handleClick}
+      onPointerDown={(e) => startInteraction(e, 'drag')}
       className={cn(
-        'absolute left-0.5 right-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-medium leading-tight text-left overflow-hidden transition-all hover:brightness-110 hover:shadow-md z-20',
+        'absolute left-0.5 right-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-medium leading-tight text-left overflow-hidden transition-all hover:brightness-110 hover:shadow-md z-20 cursor-grab active:cursor-grabbing pointer-events-auto',
         color
       )}
       style={{
         height,
-        top: 1,
+        top,
       }}
     >
-      <span className="text-background line-clamp-2 drop-shadow-sm">{event.title}</span>
+      <span className="text-background line-clamp-2 drop-shadow-sm pr-3">{event.title}</span>
+
+      <span
+        className="absolute inset-x-1 bottom-0 h-2 cursor-row-resize opacity-80 hover:opacity-100"
+        onPointerDown={(e) => startInteraction(e, 'resize')}
+        role="presentation"
+      >
+        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-0.5 rounded-full bg-background/80" />
+      </span>
     </button>
   )
 }
